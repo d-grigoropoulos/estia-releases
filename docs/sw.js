@@ -1,5 +1,5 @@
-// Θυρωρός 2.8.4: offline cache. A new version replaces this file, the app shows «Ανανέωση».
-const V="thyroros-2.8.4";
+// Θυρωρός 2.8.5: offline cache. A new version replaces this file, the app shows «Ανανέωση».
+const V="thyroros-2.8.5";
 const FILES=["./", "index.html", "manifest.webmanifest", "xlsx.full.min.js", "jspdf.umd.min.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES))));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
