@@ -1,7 +1,5 @@
 # Estia
 
-Εδώ βρίσκεται μόνο η τελευταία έκδοση της εφαρμογής
+Η Estia είναι εφαρμογή web (PWA): https://d-grigoropoulos.github.io/estia-releases/
 
-## Development workspace
-
-For maintainers only: local source checkouts follow the [Canon Ergasterion convention](https://github.com/d-grigoropoulos/canon/blob/main/engineering/README.md#approved-local-development-root--ergasterion-2026-12-11) (`~/Ergasterion` on macOS, `C:\Ergasterion` on Windows). This distribution repository remains separate from application source; installation and downloads are unchanged.
+Ανοίγει στον browser και εγκαθίσταται σε υπολογιστή ή κινητό. Ο φάκελος `docs/` περιέχει μόνο την τελευταία δημοσιευμένη έκδοση· ο πηγαίος κώδικας είναι ιδιωτικός. Οι παλιές εφαρμογές Android, Windows και macOS δεν διατίθενται πλέον.
