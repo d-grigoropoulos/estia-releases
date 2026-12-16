@@ -1,5 +1,6 @@
 # Estia
 
-Η Estia είναι εφαρμογή web (PWA): https://d-grigoropoulos.github.io/estia-releases/
+- **Web (PWA):** https://d-grigoropoulos.github.io/estia-releases/ — ανοίγει στον browser και εγκαθίσταται σε υπολογιστή ή κινητό.
+- **Windows (φορητή):** κατεβάστε το `Estia-<έκδοση>-windows-x64.zip` από τα [Releases](https://github.com/d-grigoropoulos/estia-releases/releases), αποσυμπιέστε το `Estia.exe` σε όποιον φάκελο θέλετε και ανοίξτε το. Ενημερώνεται αυτόματα όταν κλείνει.
 
-Ανοίγει στον browser και εγκαθίσταται σε υπολογιστή ή κινητό. Ο φάκελος `docs/` περιέχει μόνο την τελευταία δημοσιευμένη έκδοση· ο πηγαίος κώδικας είναι ιδιωτικός. Οι παλιές εφαρμογές Android, Windows και macOS δεν διατίθενται πλέον.
+Ο φάκελος `docs/` περιέχει μόνο την τελευταία δημοσιευμένη έκδοση web· ο πηγαίος κώδικας είναι ιδιωτικός.
