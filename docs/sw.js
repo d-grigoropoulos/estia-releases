@@ -1,8 +1,12 @@
-// Θυρωρός 2.8.5: offline cache. A new version replaces this file, the app shows «Ανανέωση».
-const V="thyroros-2.8.5";
-const FILES=["./", "index.html", "manifest.webmanifest", "xlsx.full.min.js", "jspdf.umd.min.js", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "apple-touch-icon.png"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES))));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener("message",e=>{ if(e.data==="skip") self.skipWaiting(); });
-self.addEventListener("fetch",e=>{ const r=e.request; if(r.method!=="GET") return; const u=new URL(r.url); if(u.origin!==location.origin) return;
-  e.respondWith(caches.open(V).then(c=>c.match(r,{ignoreSearch:true}).then(hit=>hit||(r.mode==="navigate"?c.match("index.html"):null)||fetch(r)))); });
+const V = "estia-2.50-7c1d52795b8454ff0104";
+const FILES = ["NotoSans.LICENSE.txt", "NotoSerifDisplay.LICENSE.txt", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "jspdf.LICENSE.txt", "jspdf.umd.min.js", "manifest.webmanifest", "xlsx.LICENSE.txt", "xlsx.full.min.js", "sw.js"];
+self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"}))))));
+// A new version waits until every Estia window is closed, so it applies at the next launch.
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => (k.startsWith("estia-") || k.startsWith("thyroros-")) && k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", e => {
+  const r = e.request, u = new URL(r.url), scope = new URL(self.registration.scope);
+  if (r.method !== "GET" || u.origin !== scope.origin || !u.pathname.startsWith(scope.pathname)) return;
+  const rel = u.pathname.slice(scope.pathname.length);
+  if (r.mode === "navigate" && (rel === "" || rel === "index.html")) { e.respondWith(caches.open(V).then(c => c.match("index.html")).then(hit => hit || fetch(r))); return; }
+  if (FILES.includes(rel)) e.respondWith(caches.open(V).then(c => c.match(r, {ignoreSearch: true})).then(hit => hit || fetch(r)));
+});
