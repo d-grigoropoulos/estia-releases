@@ -1,4 +1,4 @@
-const V = "estia-2.51-0ca2d965aa9a287d9e76";
+const V = "estia-2.51-534a15e0cfb44c5dae35";
 const FILES = ["NotoSans.LICENSE.txt", "NotoSerifDisplay.LICENSE.txt", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.html", "jspdf.LICENSE.txt", "jspdf.umd.min.js", "manifest.webmanifest", "xlsx.LICENSE.txt", "xlsx.full.min.js", "sw.js"];
 self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, {cache: "reload"}))))));
 // A new version waits until every Estia window is closed, so it applies at the next launch.
