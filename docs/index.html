@@ -142,7 +142,28 @@ html.dark .grp,html.dark h2.grp{color:var(--muted)!important}
 <script src="xlsx.full.min.js"></script>
 <script src="jspdf.umd.min.js"></script>
 <meta name="theme-color" content="#F4F5F7">
-<script>try{var m=localStorage.getItem("thyroros_theme")||"auto",d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");}catch(e){}</script>
+<script>
+// Pre-rename namespace ID in base 36. Only migration and reset use it.
+const previousEstiaPrefix=(2311668413740).toString(36);
+const LS="estia-db-v1", THK="estia_theme";
+function readEstiaValue(key){
+  const current=localStorage.getItem(key);
+  if(current!=null) return current;
+  const previous=previousEstiaPrefix+key.slice("estia".length);
+  const saved=localStorage.getItem(previous);
+  if(saved==null) return null;
+  try{
+    localStorage.setItem(key,saved);
+    if(localStorage.getItem(key)===saved && localStorage.getItem(previous)===saved)
+      localStorage.removeItem(previous);
+  }catch(e){ /* If storage is full, use the original and retry on next launch. */ }
+  return saved;
+}
+function resetEstiaData(){
+  localStorage.removeItem(previousEstiaPrefix+"-db-v1");
+  localStorage.removeItem(LS);
+}
+try{var m=readEstiaValue(THK)||"auto",d=m==="dark"||(m==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);if(d)document.documentElement.classList.add("dark");}catch(e){}</script>
 <style>
 :root{--font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color-scheme:light;--navy:#1B2A47;--blue:#2A4F88;--ink:#1B2A47;--bg:#F6F3EC;--gold:#E0AD52;--muted:#5C6577;--line:#E3DDD0;--red:#C0392B;--orange:#C2560F;--green:#2E7D32;--amber:#9A6412;--teal:#2F7F7A;--card:#FFFFFF}
 *{box-sizing:border-box}
@@ -743,7 +764,7 @@ function migrateDB(db){ (db.exp||[]).forEach(r=>{ r.cat=migCat(r.cat,r.desc); if
   return db; }
 const isFuel=c=>c===CAT_FUEL;
 const catInfo=c=>{const f=CATS.find(x=>x[0]===c); return f?`${f[2]} · ${f[3]}`:"";};
-const VERSION="26.12.4", AUTHOR="Δημήτριος Γρηγορόπουλος";
+const VERSION="26.12.9", AUTHOR="Δημήτριος Γρηγορόπουλος";
 const MONTHS_S=["Ιαν","Φεβ","Μαρ","Απρ","Μάι","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
 const MONTHS=["Ιανουάριος","Φεβρουάριος","Μάρτιος","Απρίλιος","Μάιος","Ιούνιος","Ιούλιος","Αύγουστος","Σεπτέμβριος","Οκτώβριος","Νοέμβριος","Δεκέμβριος"];
 const MONTHS_G=["Ιανουαρίου","Φεβρουαρίου","Μαρτίου","Απριλίου","Μαΐου","Ιουνίου","Ιουλίου","Αυγούστου","Σεπτεμβρίου","Οκτωβρίου","Νοεμβρίου","Δεκεμβρίου"];
@@ -752,13 +773,12 @@ const COL={exp:"var(--red)",heat:"var(--cat-heat)",inc:"var(--green)",task:"var(
 const COLT={exp:"#C0392B",heat:"#B8520A",inc:"#2E7D32",task:"#8A6A00"};
 const KORD=["exp","inc","task","heat"];
 const KIND={exp:"Δαπάνη",heat:"Θέρμανση",inc:"Έσοδο",task:"Εκκρεμότητα"};
-const LS="thyroros-db-v1";
 
 let DB, dirty=false, checkpointFailed=false;
 function clone(o){return JSON.parse(JSON.stringify(o));}
 let preSnap=null, actT=0, undoBase=null, undoOff=false, pendingUndo=null;
 function markAct(){ try{ preSnap=JSON.stringify(DB); }catch(e){ preSnap=null; } actT=Date.now(); undoBase=null; pendingUndo=null; }
-function persist(){dirty=true; DB.updated=new Date().toISOString(); try{localStorage.setItem(LS,JSON.stringify({db:DB,dirty:true}));checkpointFailed=false;}catch(e){checkpointFailed=true;} paintDirty(); offerUndo();if(checkpointFailed)toast("Η τοπική αποθήκευση απέτυχε. Αποθήκευσε σε αρχείο πριν κλείσεις.");}
+function persist(){dirty=true; DB.updated=new Date().toISOString(); try{localStorage.setItem(LS,JSON.stringify({db:DB,dirty:true}));checkpointFailed=false;}catch(e){checkpointFailed=true;} excelSession?.checkpoint(); paintDirty(); offerUndo();if(checkpointFailed)toast("Η τοπική αποθήκευση απέτυχε. Αποθήκευσε σε αρχείο πριν κλείσεις.");}
 function offerUndo(){ if(undoOff||!preSnap||Date.now()-actT>4000) return; if(!undoBase) undoBase=preSnap; const base=undoBase;
   pendingUndo=()=>{ pendingUndo=null; undoOff=true; try{ DB=JSON.parse(base); persist(); } finally{ undoOff=false; } undoBase=null; preSnap=null; closeSheet(); render(); toast("Η αλλαγή αναιρέθηκε"); };
   toast("Η αλλαγή καταχωρίστηκε",pendingUndo); }
@@ -1327,7 +1347,7 @@ function iosSheet(sh){ const head=sh.querySelector(":scope > .head"); if(!head) 
   } else { extras.forEach(b=>L.appendChild(b)); R.appendChild(tb("Τέλος","close",true)); }
   nav.append(L,h1||document.createElement("h1"),R); head.replaceWith(nav);
   sh.querySelectorAll(".switch input[type=checkbox]").forEach(x=>x.setAttribute("role","switch")); }
-function closeSheet(){document.getElementById("layer").innerHTML="";}
+function closeSheet(){if(excelSession)pendingImport=null;document.getElementById("layer").innerHTML="";}
 function newExpRow(kind){const d=iso(S.cal.y,S.cal.m,S.sel); const base=S.tab==="cal"?{y:S.cal.y,m:S.cal.m,date:d}:{y:S.em.y,m:S.em.m,date:todayIso()};
   return {...base,vendor:"",desc:"",cat:CATS[0][0],amt:null,res:null,only:"",status:kind==="task"?"Εκκρεμεί":kind==="note"?"Σημείωση":""};}
 function saveExp(form){
@@ -1534,6 +1554,7 @@ let downloads=null;
 const FSA=typeof window.showOpenFilePicker==="function"&&!!window.crypto?.subtle;
 const FSA_SAVE=typeof window.showSaveFilePicker==="function"&&!!window.crypto?.subtle;
 const XLSX_FILE_TYPES=[{description:"Excel",accept:{"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"]}}];
+const excelSession=null;
 let xLink=null, xBackup=null, xBusy=false, xChecking=false, xReady=false;
 const xState={main:"",backup:""};
 const xSlot=k=>k==="backup"?xBackup:xLink;
@@ -1543,6 +1564,7 @@ function xIdb(mode,fn){ return new Promise((res,rej)=>{ const o=indexedDB.open("
 async function sha256hex(buf){ const d=await crypto.subtle.digest("SHA-256",buf); return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join(""); }
 function xStatus(k,message){xState[k]=message;paintXStatus();}
 function paintXStatus(){
+ excelSession?.paint();
  for(const k of ["main","backup"]){
    const L=xSlot(k), msg=L?L.name+" · "+(xState[k]||"Συνδεδεμένο · χωρίς έλεγχο"): "Δεν έχει οριστεί";
    document.querySelectorAll('[data-x-status="'+k+'"]').forEach(el=>{el.textContent=msg;});
@@ -1557,14 +1579,14 @@ function linkedControls(){
  (FSA_SAVE?'<button class="btn sec" data-act="xnew" data-k="'+k+'" data-x-busy>Νέο αρχείο</button>':'')+
  (k==="backup"?'<button class="btn sec" data-act="xbackup" data-x-requires="backup">Ενημέρωση αντιγράφου</button>':'')+
  '<button class="btn ghost" data-act="xunlink" data-k="'+k+'" data-x-requires="'+k+'">Αποσύνδεση</button></div>';
- return '<div style="display:grid;gap:8px">'+block("main","Κύριο αρχείο Excel")+block("backup","Ξεχωριστό αντίγραφο ασφαλείας (τοπικό ή cloud)")+
+ return '<div style="display:grid;gap:8px">'+block("main","Κύριο αρχείο Excel")+(excelSession?.controls()||"")+block("backup","Ξεχωριστό αντίγραφο ασφαλείας (τοπικό ή cloud)")+
  '<button class="btn sec" data-act="xrefresh" data-x-busy>Έλεγχος αρχείων</button><button class="btn sec" data-act="xdownload" data-x-busy>Λήψη νέου αντιγράφου Excel</button>'+
  '<p class="gfoot">Επίλεξε διαφορετικά αρχεία για το κύριο και το αντίγραφο. Η εγγραφή σε αρχείο cloud δεν επιβεβαιώνει τον διαδικτυακό συγχρονισμό. Η εκκαθάριση δεδομένων του browser μπορεί να διαγράψει τις τοπικές αλλαγές και τις συνδέσεις· κράτησε εξωτερικό αντίγραφο.</p>'+
  (!FSA_SAVE?'<p class="gfoot">Ο browser δεν διαθέτει συμβατό επιλογέα εγγραφής. Χρησιμοποίησε τη λήψη αντιγράφου.</p>':'')+
  '<p class="err" data-x-checkpoint hidden>Η τοπική αποθήκευση του browser απέτυχε. Αποθήκευσε τα δεδομένα σε εξωτερικό αρχείο πριν κλείσεις την εφαρμογή.</p></div>';
 }
 async function setLink(L,k="main"){
- if(k==="backup")xBackup=L;else xLink=L;
+ if(k==="backup")xBackup=L;else {xLink=L;excelSession?.linked();}
  xStatus(k,L?"Συνδεδεμένο":"");
  try{await xIdb("readwrite",s=>L?s.put(L,xKey(k)):s.delete(xKey(k)));return true;}
  catch(e){xStatus(k,L?"Η σύνδεση ισχύει μόνο για αυτή τη συνεδρία":"Η διαγραφή της σύνδεσης απέτυχε");toast("Δεν ενημερώθηκε η μόνιμη σύνδεση του αρχείου.");return false;}
@@ -1574,12 +1596,14 @@ async function checkLinks(){
  xChecking=true;
  try{for(const k of ["main","backup"]){
    const L=xSlot(k);if(!L)continue;
-   try{const hash=await sha256hex(await (await L.handle.getFile()).arrayBuffer());
+   try{const bytes=await (await L.handle.getFile()).arrayBuffer(),hash=await sha256hex(bytes);
+     if(excelSession && k==="main"){await excelSession.refresh(L,bytes,hash);continue;}
      if(xSlot(k)===L)xStatus(k,hash===L.hash?"Το περιεχόμενο συμφωνεί με τον τελευταίο έλεγχο":"Άλλαξε εκτός Estia · δεν θα αντικατασταθεί");}
    catch(e){if(xSlot(k)===L)xStatus(k,"Δεν είναι προσβάσιμο · χρειάζεται επανασύνδεση ή άδεια");}
  }}finally{xChecking=false;}
 }
 async function restoreXLinks(){
+ if(excelSession)await excelSession.startup();
  if(FSA||FSA_SAVE){for(const k of ["main","backup"]){try{const L=await xIdb("readonly",s=>s.get(xKey(k)));if(L?.handle&&L.hash){if(k==="main")xLink=L;else xBackup=L;}}catch(e){}}}
  xReady=true; paintXStatus(); if(S.tab==="more")render();await checkLinks();
 }
@@ -1606,18 +1630,19 @@ async function writeLinked(L,k,out,askPermission){
  let p=await L.handle.queryPermission({mode:"readwrite"});
  if(p!=="granted"&&askPermission)p=await L.handle.requestPermission({mode:"readwrite"});
  if(p!=="granted")throw new Error("Δεν δόθηκε άδεια εγγραφής.");
- const current=await sha256hex(await (await L.handle.getFile()).arrayBuffer());
+ const original=await (await L.handle.getFile()).arrayBuffer(),current=await sha256hex(original);
  if(current!==L.hash){const e=new Error("Το αρχείο άλλαξε εκτός Estia. Δεν αντικαταστάθηκε.");e.name="ExternalChange";throw e;}
  const expected=await sha256hex(out);let w;
+ if(k==="main" && excelSession)await excelSession.beforeWrite(L,original);
  try{w=await L.handle.createWritable();await w.write(out);await w.close();}
  catch(e){if(w){try{await w.abort();}catch(_){}}throw e;}
  const written=await sha256hex(await (await L.handle.getFile()).arrayBuffer());
  if(written!==expected)throw new Error("Η επαλήθευση της εγγραφής απέτυχε.");
- const stored=await setLink({handle:L.handle,name:L.name,hash:written},k);
+ const stored=await setLink({...L,hash:written},k);
  xStatus(k,"Επαληθευμένη εγγραφή · "+new Date().toLocaleString("el-GR")+(stored?"":" · σύνδεση μόνο για αυτή τη συνεδρία"));
 }
 function workbookBytes(){if(typeof XLSX==="undefined")throw new Error("Η βιβλιοθήκη Excel δεν φόρτωσε.");return XLSX.write(buildWorkbook(),{bookType:"xlsx",type:"array"});}
-function savedSnapshot(snapshot){if(snapshot===JSON.stringify(DB))markSaved();}
+function savedSnapshot(snapshot){if(snapshot===JSON.stringify(DB))markSaved();else excelSession?.checkpoint();}
 async function updateBackup(out,askPermission){
  if(!xBackup)return true;
  try{await writeLinked(xBackup,"backup",out,askPermission);return true;}
@@ -1652,11 +1677,10 @@ async function downloadWorkbook(err){
    if(ok)toast("Ζητήθηκε λήψη. Βεβαιώσου ότι το αρχείο αποθηκεύτηκε.");}
  catch(e){toast("Δεν έγινε εξαγωγή: "+(e.message||e));}
 }
-function markSaved(){ dirty=false; try{localStorage.setItem(LS,JSON.stringify({db:DB,dirty:false}));checkpointFailed=false;}catch(e){checkpointFailed=true;} paintDirty(); }
+function markSaved(){ dirty=false; try{localStorage.setItem(LS,JSON.stringify({db:DB,dirty:false}));checkpointFailed=false;}catch(e){checkpointFailed=true;} excelSession?.checkpoint(); paintDirty(); }
 window.addEventListener("scroll",()=>{ const h=document.querySelector("header.top"); if(h) h.classList.toggle("scrolled",scrollY>4); },{passive:true});
 // εμφάνιση: αυτόματα / φωτεινή / σκοτεινή
-const THK="thyroros_theme";
-const themeMode=()=>{ try{ return localStorage.getItem(THK)||"auto"; }catch(e){ return "auto"; } };
+const themeMode=()=>{ try{ return readEstiaValue(THK)||"auto"; }catch(e){ return "auto"; } };
 const sysDark=()=>!!(window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches);
 function applyTheme(){ const m=themeMode(), d=m==="dark"||(m==="auto"&&sysDark()); document.documentElement.classList.toggle("dark",d);
   const mt=document.querySelector('meta[name="theme-color"]'); if(mt) mt.setAttribute("content",d?"#181818":"#F4F5F7"); }
@@ -1804,7 +1828,7 @@ function parseWorkbook(buf){
   db.keys=byH("Ηλεκτρονικά κλειδιά",c=>c("Κωδικός")!=null?{code:st(c("Κωδικός")),apt:st(c("Διαμέρισμα")),holder:st(c("Κάτοχος")),status:st(c("Κατάσταση"))||"Ενεργό",date:ds(c("Ημερομηνία"))||"",note:st(c("Σημείωση"))}:null)||undefined;
   db.plan=byH("Κάτοψη",c=>c("Σημείο")?{id:st(c("Σημείο")),kind:(()=>{ const v=st(c("Είδος")); return KINDS[v]?v:(Object.keys(KINDS).find(k=>KINDS[k][0]===v)||"x"); })(),num:st(c("Αριθμός")),x:+c("X")||0,y:+c("Y")||0,note:st(c("Σημείωση")),...(c("Περιστροφή")!=null?{rot:+c("Περιστροφή")}:{}),...(c("Μήκος")!=null?{len:+c("Μήκος")}:{}),...(c("Καθρέφτης")?{flip:1}:{}),...(c("Πλάτος")!=null?{w:+c("Πλάτος")}:{}),...(c("Ύψος")!=null?{h:+c("Ύψος")}:{}),...(c("Φύλλο")!=null?{leaf:+c("Φύλλο")}:{}),...(st(c("Επίπεδο"))==="Υπόγειο"?{lvl:"ypo"}:st(c("Επίπεδο"))==="Ταράτσα"?{lvl:"tar"}:{}),...(c("Εμβαδό")!=null?{area:st(c("Εμβαδό"))}:{})}:null)||undefined;
   db.dataVer=wb.Sheets["Κάτοψη"]?7:0; db.fileLoc=fileLoc; if(fileUpdated) db.updated=fileUpdated;
-  if(!db.exp.length) throw new Error("Το φύλλο «Δαπάνες» είναι άδειο.");
+  if(!db.exp.length && !(excelSession && wb.Sheets["Αρχείο"] && wb.Sheets["Ρυθμίσεις"] && wb.Sheets["Στοιχεία"])) throw new Error("Το φύλλο «Δαπάνες» είναι άδειο.");
   readCfgSheets(wb,db);
   return migrateDB(db);
 }
@@ -2634,10 +2658,10 @@ function importSheet(){ const inc=pendingImport.db; const rows=["exp","owe","hea
   <button class="btn ghost" data-act="ximpcancel">Ακύρωση</button>`; }
 function startImport(buf,name){ const u8=new Uint8Array(buf); let i0=0; while(i0<u8.length&&(u8[i0]<=32||u8[i0]>=0xEF&&i0<3)) i0++;
   pendingImport={db:parseWorkbook(buf),name:name||"estia.xlsx"}; openSheet(importSheet()); }
-function doImport(mode){ const P=pendingImport; if(!P) return; pendingImport=null;
+function doImport(mode){ if(excelSession && (xBusy || !xReady))return; const P=pendingImport; if(!P) return; pendingImport=null;
   if(P.link&&(mode==="replace"||!xLink)) setLink(P.link);
   else if(mode==="replace"&&!P.link)setLink(null);
-  if(mode==="replace"){ if(!P.db.cfg&&DB.cfg) P.db.cfg=DB.cfg; if(!P.db.planSvg&&DB.planSvg) P.db.planSvg=DB.planSvg; DB=P.db; S.per={}; initMonths(); { dirty=false; try{localStorage.setItem(LS,JSON.stringify({db:DB,dirty:false}));}catch(e){} paintDirty(); } closeSheet(); render(); toast("Τα δεδομένα αντικαταστάθηκαν από το αρχείο"); return; }
+  if(mode==="replace"){ if(!P.db.cfg&&DB.cfg) P.db.cfg=DB.cfg; if(!P.db.planSvg&&DB.planSvg) P.db.planSvg=DB.planSvg; DB=P.db; S.per={}; initMonths(); markSaved(); closeSheet(); render(); toast("Τα δεδομένα αντικαταστάθηκαν από το αρχείο"); return; }
   const pref=(document.querySelector('input[name=xpref]:checked')||{}).value!=="cur";
   const st=mergeDB(DB,P.db,pref); persist();
   const add=Object.values(st).reduce((a,s)=>a+s.add,0), upd=Object.values(st).reduce((a,s)=>a+s.upd,0);
@@ -2779,12 +2803,14 @@ document.addEventListener("click",async ev=>{
    case "hcopy": { const inp=document.querySelector(`.hin[data-apt="${k}"]`); if(inp){ inp.value=t.dataset.v; inp.dispatchEvent(new Event("input",{bubbles:true})); } break; }
    case "ximpcancel": pendingImport=null; openSheet(fileSheet()); break;
    case "save": await saveXlsx(); break;
+   case "excel-auto": await excelSession?.toggle(); break;
+   case "excel-recovery": await excelSession?.recover(); break;
    case "xnew": await selectNewFile(k); break;
    case "xbackup": await saveBackup(); break;
    case "xunlink": await unlinkX(k); break;
    case "xrefresh": await checkLinks(); break;
    case "xdownload": if(!xBusy&&xReady)await downloadWorkbook(document.getElementById("x-err-file")||document.getElementById("x-err")); break;
-   case "reset": DB=migrateDB(clone(BUILTIN)); dirty=false; try{localStorage.removeItem(LS);}catch(e){} closeSheet(); render(); toast("Επαναφέρθηκαν τα αρχικά δεδομένα"); break;
+   case "reset": if(excelSession && (xBusy || !xReady || !confirm("Επαναφορά της εφαρμογής και διαγραφή των τοπικών αντιγράφων εργασίας και ανάκτησης; Τα αρχεία Excel δεν διαγράφονται.")))break; excelSession?.reset(); DB=migrateDB(clone(BUILTIN)); dirty=false; try{resetEstiaData();}catch(e){} closeSheet(); render(); toast("Επαναφέρθηκαν τα αρχικά δεδομένα"); break;
   }
 });
 document.getElementById("dirty").addEventListener("click",()=>openSheet(fileSheet()));
@@ -2818,6 +2844,7 @@ document.addEventListener("change",async ev=>{ const t=ev.target;
     catch(e){ if(err) err.textContent="Δεν άνοιξε: "+(e.message||e); } }});
 document.addEventListener("click",ev=>{ const t=ev.target; if(FSA&&t&&(t.id==="openx"||t.id==="openx-file")){ ev.preventDefault(); pickLinked(document.getElementById(t.id==="openx-file"?"x-err-file":"x-err")); } },true);
 // ---- Canon: in-app test checklist (command search "Λίστα ελέγχου"; marks per version in local storage only) ----
+const CK_WIN=!!window.__TAURI__;
 const CHECKS=[
  ["Διεπαφή",[
   ["ui.light","Φωτεινή εμφάνιση σε στενή και φαρδιά διάταξη"],
@@ -2839,12 +2866,18 @@ const CHECKS=[
  ["Αναφορές",[
   ["rep.pdf","Αναφορές PDF με Inter, χωρίς κομμένους πίνακες"],
   ["rep.print","Εκτύπωση αναφοράς"]]],
- ["Εφαρμογή ιστού",[
+ ...(CK_WIN?[["Windows",[
+  ["win.start","Εκκίνηση από φάκελο με κενά και ελληνικά"],
+  ["win.links","Σύνδεσμοι τηλεφώνου, email και χαρτών ανοίγουν στα προεπιλεγμένα προγράμματα"],
+  ["win.single","Δεύτερη εκκίνηση φέρνει μπροστά το ανοιχτό παράθυρο"],
+  ["win.update","Ειδοποίηση για νεότερη έκδοση χωρίς αυτόματη εγκατάσταση"],
+  ["win.refuse","Λειτουργία χωρίς σύνδεση και από φάκελο μόνο για ανάγνωση"]]]]
+ :[["Εφαρμογή ιστού",[
   ["pwa.install","Εγκατάσταση εφαρμογής"],
   ["pwa.offline","Επανεκκίνηση χωρίς σύνδεση"],
   ["pwa.update","Ενημέρωση από την προηγούμενη έκδοση στην επόμενη εκκίνηση"],
   ["pwa.android","Android Chromium: τοπικός και συγχρονισμένος φάκελος"],
-  ["pwa.tabs","Δύο καρτέλες ανοιχτές και εξωτερική αλλαγή του αρχείου"]]]
+  ["pwa.tabs","Δύο καρτέλες ανοιχτές και εξωτερική αλλαγή του αρχείου"]]]])
 ];
 const CK_KEY="estia-checklist-v1:"+VERSION, CK_MARKS={pass:"Πέρασε",fail:"Απέτυχε",skip:"Παράλειψη"};
 function ckMarks(){ try{ return JSON.parse(localStorage.getItem(CK_KEY)||"{}")||{}; }catch(e){ return {}; } }
@@ -2870,7 +2903,7 @@ async function ckReport(){
   const m=ckMarks(), c=ckCounts(m); let arch="";
   try{ if(navigator.userAgentData?.getHighEntropyValues) arch=(await navigator.userAgentData.getHighEntropyValues(["architecture","bitness"])).architecture||""; }catch(e){}
   const os=navigator.userAgentData?.platform||navigator.platform||"";
-  const lines=[`Estia ${VERSION} (Web/PWA)`,`Σύστημα: ${os}${arch?" "+arch:""}`,`Πρόγραμμα: ${navigator.userAgent}`,`Σύνολο ${c.total}: ${c.pass} πέρασαν, ${c.fail} απέτυχαν, ${c.skip} παραλείφθηκαν, ${c.total-c.done} εκκρεμούν`,""];
+  const lines=[`Estia ${VERSION} (${CK_WIN?"Windows":"Web/PWA"})`,`Σύστημα: ${os}${arch?" "+arch:""}`,`Πρόγραμμα: ${navigator.userAgent}`,`Σύνολο ${c.total}: ${c.pass} πέρασαν, ${c.fail} απέτυχαν, ${c.skip} παραλείφθηκαν, ${c.total-c.done} εκκρεμούν`,""];
   CHECKS.forEach(([g,items])=>{ lines.push(g); items.forEach(([id,txt])=>lines.push(`  [${m[id]?CK_MARKS[m[id]]:"Εκκρεμεί"}] ${id} ${txt}`)); lines.push(""); });
   try{ await navigator.clipboard.writeText(lines.join("\n")); toast("Η αναφορά αντιγράφηκε."); }catch(e){ toast("Η αντιγραφή απέτυχε."); }
 }
@@ -2906,7 +2939,7 @@ function openChoice(title,opts,pick){
   new MutationObserver(()=>{ if(!queued){ queued=true; requestAnimationFrame(run); } }).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:["aria-pressed"]});
   PHONE.addEventListener("change",run); }
 document.addEventListener("keydown",ev=>{ if(ev.key==="Escape"&&document.querySelector("#layer .overlay")) closeSheet(); });
-try{const s=localStorage.getItem(LS); if(s){const p=JSON.parse(s); DB=p.db; dirty=!!p.dirty;}}catch(e){}
+try{const s=readEstiaValue(LS); if(s){const p=JSON.parse(s); DB=p.db; dirty=!!p.dirty;}}catch(e){}
 if(!DB) DB=clone(BUILTIN);
 if(!DB.changes) DB.changes=clone(BUILTIN.changes);
 migrateDB(DB); applyCfg();
