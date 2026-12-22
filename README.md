@@ -1,5 +1,3 @@
 # Estia
 
-Διαχείριση κοινοχρήστων πολυκατοικίας με Excel.
-
-[Άνοιγμα της Estia](https://d-grigoropoulos.github.io/estia-releases/)
+[Windows releases](https://github.com/d-grigoropoulos/estia-releases/releases)
